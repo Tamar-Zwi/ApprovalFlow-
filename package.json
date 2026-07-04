@@ -8,9 +8,16 @@
     "ui"
   ],
   "scripts": {
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "^5.5.4"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.1.0",
+    "eslint": "^10.6.0",
+    "typescript": "^5.5.4",
+    "typescript-eslint": "^8.62.1",
+    "vitest": "^4.1.9"
   }
 }
