@@ -1,0 +1,16 @@
+{
+  "name": "approvalflow",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ApprovalFlow - AI-assisted invoice/expense approval microservices",
+  "workspaces": [
+    "services/*",
+    "ui"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}
