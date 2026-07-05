@@ -7,7 +7,12 @@ const app = Fastify({ logger: true });
 
 registerHealthController(app);
 
-app.listen({ port, host: "0.0.0.0" }).catch((err) => {
-  app.log.error(err);
-  process.exit(1);
-});
+app
+  .listen({ port, host: "0.0.0.0" })
+  .then(() => {
+    console.log(`\n>>> SERVER IS RUNNING ON PORT ${port} - http://localhost:${port}/healthz\n`);
+  })
+  .catch((err) => {
+    app.log.error(err);
+    process.exit(1);
+  });

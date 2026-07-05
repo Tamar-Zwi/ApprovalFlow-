@@ -1,0 +1,12 @@
+services:
+  intake:
+    build:
+      context: .
+      dockerfile: services/intake/Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      INTAKE_PORT: "3001"
+
+  redis:
+    image: redis:alpine
