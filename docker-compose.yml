@@ -5,8 +5,36 @@ services:
       dockerfile: services/intake/Dockerfile
     ports:
       - "3001:3001"
+      - "3500:3500"
     environment:
       INTAKE_PORT: "3001"
+    depends_on:
+      - redis
+
+  intake-dapr:
+    image: daprio/daprd:1.14.4
+    command:
+      - "./daprd"
+      - "-app-id"
+      - "intake"
+      - "-app-port"
+      - "3001"
+      - "-dapr-http-port"
+      - "3500"
+      - "-placement-host-address"
+      - "placement:50006"
+      - "-resources-path"
+      - "/components"
+    volumes:
+      - "./dapr/components:/components"
+    depends_on:
+      - intake
+      - placement
+    network_mode: "service:intake"
+
+  placement:
+    image: daprio/dapr:1.14.4
+    command: ["./placement", "-port", "50006"]
 
   redis:
     image: redis:alpine
