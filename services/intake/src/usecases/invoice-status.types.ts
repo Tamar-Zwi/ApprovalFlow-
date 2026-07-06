@@ -1,7 +1,19 @@
+export type InvoiceStatus =
+  | "received"
+  | "checking"
+  | "pending_review"
+  | "auto_approved"
+  | "paying"
+  | "paid"
+  | "payment_failed"
+  | "rejected"
+  | "duplicate"
+  | "needs_info";
+
 export interface InvoiceStatusRecord {
   trackingId: string;
   correlationId: string;
-  status: "received";
+  status: InvoiceStatus;
   vendor: string;
   invoiceNumber: string;
   total: number;
@@ -9,4 +21,6 @@ export interface InvoiceStatusRecord {
   category: string;
   department: string;
   receivedAt: string;
+  reason?: string;
+  duplicateOfTrackingId?: string;
 }
