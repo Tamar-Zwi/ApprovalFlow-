@@ -1,0 +1,14 @@
+{
+  "name": "api-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "@fastify/rate-limit": "^10.0.0"
+  }
+}

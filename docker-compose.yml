@@ -1,11 +1,42 @@
 services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      API_GATEWAY_PORT: "3000"
+      API_GATEWAY_DAPR_HTTP_PORT: "3500"
+      RATE_LIMIT_MAX: "60"
+    depends_on:
+      - intake
+
+  api-gateway-dapr:
+    image: daprio/daprd:1.14.4
+    command:
+      - "./daprd"
+      - "-app-id"
+      - "api-gateway"
+      - "-app-port"
+      - "3000"
+      - "-dapr-http-port"
+      - "3500"
+      - "-placement-host-address"
+      - "placement:50006"
+      - "-resources-path"
+      - "/components"
+    volumes:
+      - "./dapr/components:/components"
+    depends_on:
+      - api-gateway
+      - placement
+    network_mode: "service:api-gateway"
+
   intake:
     build:
       context: .
       dockerfile: services/intake/Dockerfile
-    ports:
-      - "3001:3001"
-      - "3500:3500"
     environment:
       INTAKE_PORT: "3001"
       INTAKE_DAPR_HTTP_PORT: "3500"

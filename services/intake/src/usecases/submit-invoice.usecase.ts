@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
 import { findOriginalTrackingId, saveIdempotencyRecord } from "../repositories/idempotency.repository.js";
+import { publishEvent } from "../repositories/pubsub.repository.js";
 import type { InvoiceStatusRecord } from "./invoice-status.types.js";
+import { INVOICE_SUBMITTED_TOPIC, type InvoiceSubmittedEvent } from "./invoice-submitted.event.js";
 
 const REQUIRED_FIELDS = ["vendor", "invoiceNumber", "total", "currency", "category", "department"] as const;
 
@@ -74,6 +76,31 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
 
   await saveInvoiceStatus(trackingId, record);
   await saveIdempotencyRecord(vendor, invoiceNumber, total, trackingId);
+
+  const event: InvoiceSubmittedEvent = {
+    trackingId,
+    correlationId,
+    vendor,
+    invoiceNumber,
+    total,
+    currency,
+    category,
+    department,
+  };
+
+  try {
+    await publishEvent(INVOICE_SUBMITTED_TOPIC, event);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        msg: "FAILED TO PUBLISH invoice.submitted - invoice was saved but no downstream service will be notified automatically",
+        trackingId,
+        correlationId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
 
   return { trackingId };
 }
