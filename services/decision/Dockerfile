@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.json ./
 COPY services/decision/package.json services/decision/tsconfig.json ./services/decision/
 COPY sample-invoices.json ./sample-invoices.json
+COPY policy.md ./policy.md
 
 RUN npm install
 

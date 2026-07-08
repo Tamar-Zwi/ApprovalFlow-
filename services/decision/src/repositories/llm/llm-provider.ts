@@ -4,6 +4,13 @@ export interface AgentInvoiceInput {
   total: number;
   currency: string;
   category: string;
+  department?: string;
+  lineItems?: { description: string; quantity: number; unitPrice: number }[];
+  taxAmount?: number;
+  receiptPresent?: boolean;
+  attendees?: number;
+  businessJustification?: string;
+  clientName?: string;
 }
 
 export interface AgentPolicyViolation {
