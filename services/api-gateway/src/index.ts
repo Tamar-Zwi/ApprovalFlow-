@@ -19,7 +19,7 @@ registerInvoiceProxyController(app);
 app
   .listen({ port, host: "0.0.0.0" })
   .then(() => {
-    console.log(`\n>>> SERVER IS RUNNING ON PORT ${port} - http://localhost:${port}/healthz\n`);
+    app.log.info(`SERVER IS RUNNING ON PORT ${port} - http://localhost:${port}/healthz`);
   })
   .catch((err) => {
     app.log.error(err);
