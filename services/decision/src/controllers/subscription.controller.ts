@@ -45,8 +45,9 @@ export function registerSubscriptionController(app: FastifyInstance): void {
         trackingId: event.trackingId,
         hardStop: result.hardStop,
         violations: result.violations.map((violation) => violation.ruleId),
+        outcome: result.outcome,
       },
-      "Deterministic checks complete",
+      "Routing complete",
     );
 
     reply.status(200).send({ status: "SUCCESS" });
