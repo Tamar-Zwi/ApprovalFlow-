@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
 import { findOriginalTrackingId, saveIdempotencyRecord } from "../repositories/idempotency.repository.js";
 import { publishEvent } from "../repositories/pubsub.repository.js";
-import type { InvoiceStatusRecord } from "./invoice-status.types.js";
+import type { InvoiceStatusRecord, OptionalInvoiceDetails } from "./invoice-status.types.js";
 import { INVOICE_SUBMITTED_TOPIC, type InvoiceSubmittedEvent } from "./invoice-submitted.event.js";
 
 const REQUIRED_FIELDS = ["vendor", "invoiceNumber", "total", "currency", "category", "department"] as const;
@@ -22,6 +22,17 @@ function findMissingFields(input: SubmitInvoiceInput): string[] {
   });
 }
 
+function extractOptionalDetails(input: SubmitInvoiceInput): OptionalInvoiceDetails {
+  return {
+    lineItems: input.lineItems as OptionalInvoiceDetails["lineItems"],
+    taxAmount: input.taxAmount as number | undefined,
+    receiptPresent: input.receiptPresent as boolean | undefined,
+    attendees: input.attendees as number | undefined,
+    businessJustification: input.businessJustification as string | undefined,
+    clientName: input.clientName as string | undefined,
+  };
+}
+
 export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ trackingId: string }> {
   const missingFields = findMissingFields(input);
   if (missingFields.length > 0) {
@@ -38,6 +49,7 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
   const trackingId = randomUUID();
   const correlationId = randomUUID();
   const receivedAt = new Date().toISOString();
+  const optionalDetails = extractOptionalDetails(input);
 
   const originalTrackingId = await findOriginalTrackingId(vendor, invoiceNumber, total);
 
@@ -72,6 +84,7 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
     category,
     department,
     receivedAt,
+    ...optionalDetails,
   };
 
   await saveInvoiceStatus(trackingId, record);
@@ -86,6 +99,8 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
     currency,
     category,
     department,
+    receivedAt,
+    ...optionalDetails,
   };
 
   try {
