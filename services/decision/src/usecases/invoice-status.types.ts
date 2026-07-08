@@ -26,4 +26,7 @@ export interface InvoiceStatusRecord {
   reason?: string;
   policyViolations?: PolicyViolation[];
   hardStop?: boolean;
+  agentRecommendation?: string;
+  agentConfidence?: number;
+  agentReasoning?: string;
 }

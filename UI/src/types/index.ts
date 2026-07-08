@@ -1,0 +1,36 @@
+export interface InvoiceSubmission {
+  vendor: string;
+  invoiceNumber: string;
+  total: number;
+  currency: string;
+  category: string;
+  department: string;
+  receiptPresent: boolean;
+}
+
+export interface SubmissionResponse {
+  trackingId: string;
+  status: string;
+}
+
+export interface InvoiceStatus {
+  status: string;
+  reason?: string;
+  agentReasoning?: string;
+  correlationId?: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  trackingId: string;
+  vendor: string;
+  total: number;
+  category: string;
+  agentRecommendation?: string;
+  confidence?: number;
+  policyViolations?: Array<{ rule_id: string; note: string }>;
+}
+
+export interface ReviewDecision {
+  decision: 'approve' | 'reject' | 'request_info';
+}

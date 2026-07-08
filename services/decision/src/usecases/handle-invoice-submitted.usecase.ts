@@ -16,6 +16,7 @@ import type { InvoiceSubmittedEventData } from "./invoice-submitted.event.js";
 import type { InvoiceStatusRecord, InvoiceStatus } from "./invoice-status.types.js";
 import type { PolicyViolation } from "./check-invoice.types.js";
 import type { RouteInvoiceResult, RouteOutcome } from "./route-invoice.types.js";
+import type { AgentRecommendation, LlmProvider, AgentInvoiceInput } from "../repositories/llm/llm-provider.js";
 
 const OUTCOME_TO_STATUS: Record<RouteOutcome, InvoiceStatus> = {
   auto_approved: "auto_approved",
@@ -29,12 +30,45 @@ const OUTCOME_TO_TOPIC: Record<RouteOutcome, string> = {
   rejected: DECISION_REJECTED_TOPIC,
 };
 
-function buildReason(routeResult: RouteInvoiceResult, violations: PolicyViolation[]): string {
-  if (violations.length === 0) {
-    return routeResult.reason;
+function buildReason(routeResult: RouteInvoiceResult, violations: PolicyViolation[], agentFailed: boolean): string {
+  const base =
+    violations.length === 0
+      ? routeResult.reason
+      : `${routeResult.reason} Cited rule(s): ${violations.map((violation) => violation.ruleId).join(", ")}.`;
+
+  return agentFailed ? `Agent unavailable - escalated to human review as a precaution. ${base}` : base;
+}
+
+async function getAgentRecommendationSafely(
+  llmProvider: LlmProvider,
+  input: AgentInvoiceInput,
+  trackingId: string,
+  correlationId: string,
+): Promise<{ recommendation: AgentRecommendation; agentFailed: boolean }> {
+  try {
+    const recommendation = await llmProvider.getRecommendation(input);
+    return { recommendation, agentFailed: false };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        level: "error",
+        msg: "AGENT CALL FAILED - escalating to human review as a precaution, never approving blindly",
+        trackingId,
+        correlationId,
+        error: message,
+      }),
+    );
+    return {
+      recommendation: {
+        recommendation: "approve",
+        confidence: 0,
+        policy_violations: [],
+        reasoning: `Agent unavailable: ${message}`,
+      },
+      agentFailed: true,
+    };
   }
-  const ruleIds = violations.map((violation) => violation.ruleId).join(", ");
-  return `${routeResult.reason} Cited rule(s): ${ruleIds}.`;
 }
 
 export interface HandleInvoiceSubmittedResult {
@@ -49,7 +83,12 @@ export async function handleInvoiceSubmitted(
   const checkResult = checkInvoice(event);
 
   const llmProvider = getLlmProvider();
-  const agentRecommendation = await llmProvider.getRecommendation(event);
+  const { recommendation: agentRecommendation, agentFailed } = await getAgentRecommendationSafely(
+    llmProvider,
+    event,
+    event.trackingId,
+    event.correlationId,
+  );
 
   const fxRates = getFxRates();
   const totalUsd = convertToUsd(event.total, event.currency, fxRates);
@@ -76,7 +115,10 @@ export async function handleInvoiceSubmitted(
     receivedAt: event.receivedAt,
     policyViolations: checkResult.violations,
     hardStop: checkResult.hardStop,
-    reason: buildReason(routeResult, checkResult.violations),
+    reason: buildReason(routeResult, checkResult.violations, agentFailed),
+    agentRecommendation: agentRecommendation.recommendation,
+    agentConfidence: agentRecommendation.confidence,
+    agentReasoning: agentRecommendation.reasoning,
   };
 
   await saveInvoiceStatus(event.trackingId, record);

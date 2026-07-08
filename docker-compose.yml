@@ -73,6 +73,8 @@ services:
       DECISION_DAPR_HTTP_PORT: "3500"
       AUTONOMY_CEILING: "250"
       AUTONOMY_CONFIDENCE: "0.80"
+      LLM_PROVIDER: "groq"
+      LLM_MODEL: "llama-3.1-8b-instant"
     depends_on:
       - redis
 
