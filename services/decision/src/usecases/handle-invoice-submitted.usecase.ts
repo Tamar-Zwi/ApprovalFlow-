@@ -1,0 +1,104 @@
+import { checkInvoice } from "./check-invoice.usecase.js";
+import { routeInvoice } from "./route-invoice.usecase.js";
+import { convertToUsd } from "./currency.js";
+import { getAutonomyConfig } from "./autonomy-config.js";
+import { getFxRates } from "../repositories/sample-fixtures.repository.js";
+import { getLlmProvider } from "../repositories/llm/llm-provider.factory.js";
+import { saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
+import { publishEvent } from "../repositories/pubsub.repository.js";
+import {
+  DECISION_APPROVED_TOPIC,
+  DECISION_ESCALATED_TOPIC,
+  DECISION_REJECTED_TOPIC,
+  type DecisionEventPayload,
+} from "./decision-events.js";
+import type { InvoiceSubmittedEventData } from "./invoice-submitted.event.js";
+import type { InvoiceStatusRecord, InvoiceStatus } from "./invoice-status.types.js";
+import type { PolicyViolation } from "./check-invoice.types.js";
+import type { RouteInvoiceResult, RouteOutcome } from "./route-invoice.types.js";
+
+const OUTCOME_TO_STATUS: Record<RouteOutcome, InvoiceStatus> = {
+  auto_approved: "auto_approved",
+  pending_review: "pending_review",
+  rejected: "rejected",
+};
+
+const OUTCOME_TO_TOPIC: Record<RouteOutcome, string> = {
+  auto_approved: DECISION_APPROVED_TOPIC,
+  pending_review: DECISION_ESCALATED_TOPIC,
+  rejected: DECISION_REJECTED_TOPIC,
+};
+
+function buildReason(routeResult: RouteInvoiceResult, violations: PolicyViolation[]): string {
+  if (violations.length === 0) {
+    return routeResult.reason;
+  }
+  const ruleIds = violations.map((violation) => violation.ruleId).join(", ");
+  return `${routeResult.reason} Cited rule(s): ${ruleIds}.`;
+}
+
+export interface HandleInvoiceSubmittedResult {
+  violations: PolicyViolation[];
+  hardStop: boolean;
+  outcome: RouteOutcome;
+}
+
+export async function handleInvoiceSubmitted(
+  event: InvoiceSubmittedEventData,
+): Promise<HandleInvoiceSubmittedResult> {
+  const checkResult = checkInvoice(event);
+
+  const llmProvider = getLlmProvider();
+  const agentRecommendation = await llmProvider.getRecommendation(event);
+
+  const fxRates = getFxRates();
+  const totalUsd = convertToUsd(event.total, event.currency, fxRates);
+  const { autonomyCeiling, autonomyConfidence } = getAutonomyConfig();
+
+  const routeResult = routeInvoice({
+    totalUsd,
+    hardStop: checkResult.hardStop,
+    agentRecommendation,
+    autonomyCeiling,
+    autonomyConfidence,
+  });
+
+  const record: InvoiceStatusRecord = {
+    trackingId: event.trackingId,
+    correlationId: event.correlationId,
+    status: OUTCOME_TO_STATUS[routeResult.outcome],
+    vendor: event.vendor,
+    invoiceNumber: event.invoiceNumber,
+    total: event.total,
+    currency: event.currency,
+    category: event.category,
+    department: event.department,
+    receivedAt: event.receivedAt,
+    policyViolations: checkResult.violations,
+    hardStop: checkResult.hardStop,
+    reason: buildReason(routeResult, checkResult.violations),
+  };
+
+  await saveInvoiceStatus(event.trackingId, record);
+
+  const eventPayload: DecisionEventPayload = {
+    trackingId: event.trackingId,
+    correlationId: event.correlationId,
+  };
+
+  try {
+    await publishEvent(OUTCOME_TO_TOPIC[routeResult.outcome], eventPayload);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        msg: `FAILED TO PUBLISH ${OUTCOME_TO_TOPIC[routeResult.outcome]} - status was saved but no downstream service will be notified automatically`,
+        trackingId: event.trackingId,
+        correlationId: event.correlationId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+
+  return { violations: checkResult.violations, hardStop: checkResult.hardStop, outcome: routeResult.outcome };
+}

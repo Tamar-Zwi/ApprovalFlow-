@@ -10,7 +10,23 @@ export type InvoiceStatus =
   | "duplicate"
   | "needs_info";
 
-export interface InvoiceStatusRecord {
+export interface LineItem {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+// Not validated at intake - decision uses whichever of these are present.
+export interface OptionalInvoiceDetails {
+  lineItems?: LineItem[];
+  taxAmount?: number;
+  receiptPresent?: boolean;
+  attendees?: number;
+  businessJustification?: string;
+  clientName?: string;
+}
+
+export interface InvoiceStatusRecord extends OptionalInvoiceDetails {
   trackingId: string;
   correlationId: string;
   status: InvoiceStatus;

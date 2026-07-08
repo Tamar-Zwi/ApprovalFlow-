@@ -64,6 +64,39 @@ services:
       - placement
     network_mode: "service:intake"
 
+  decision:
+    build:
+      context: .
+      dockerfile: services/decision/Dockerfile
+    environment:
+      DECISION_PORT: "3002"
+      DECISION_DAPR_HTTP_PORT: "3500"
+      AUTONOMY_CEILING: "250"
+      AUTONOMY_CONFIDENCE: "0.80"
+    depends_on:
+      - redis
+
+  decision-dapr:
+    image: daprio/daprd:1.14.4
+    command:
+      - "./daprd"
+      - "-app-id"
+      - "decision"
+      - "-app-port"
+      - "3002"
+      - "-dapr-http-port"
+      - "3500"
+      - "-placement-host-address"
+      - "placement:50006"
+      - "-resources-path"
+      - "/components"
+    volumes:
+      - "./dapr/components:/components"
+    depends_on:
+      - decision
+      - placement
+    network_mode: "service:decision"
+
   placement:
     image: daprio/dapr:1.14.4
     command: ["./placement", "-port", "50006"]
