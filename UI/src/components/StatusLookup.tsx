@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import { InvoiceStatus } from '../types';
+
+export function StatusLookup() {
+  const [trackingId, setTrackingId] = useState('');
+  const [status, setStatus] = useState<InvoiceStatus | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trackingId.trim()) return;
+
+    setLoading(true);
+    setError(null);
+    setStatus(null);
+
+    try {
+      const response = await fetch(`/api/invoices/${trackingId}`);
+      if (!response.ok) {
+        throw new Error(`Invoice not found`);
+      }
+
+      const data = await response.json();
+      setStatus(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Lookup failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'auto_approved':
+      case 'paid':
+        return 'bg-green-100 text-green-800';
+      case 'pending_review':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'payment_failed':
+      case 'rejected':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  return (
+    <div className="space-y-4 bg-white p-6 rounded-lg shadow">
+      <h2 className="text-lg font-semibold text-gray-900">Check Status</h2>
+
+      <form onSubmit={handleLookup} className="flex gap-2">
+        <input
+          type="text"
+          placeholder="Enter tracking ID..."
+          value={trackingId}
+          onChange={(e) => setTrackingId(e.target.value)}
+          className="flex-1 border border-gray-300 rounded px-3 py-2"
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          className="bg-gray-600 text-white px-4 py-2 rounded font-medium hover:bg-gray-700 disabled:opacity-50"
+        >
+          {loading ? 'Searching...' : 'Search'}
+        </button>
+      </form>
+
+      {error && <div className="text-red-600 text-sm">{error}</div>}
+
+      {status && (
+        <div className="space-y-3">
+          <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(status.status)}`}>
+            {status.status.toUpperCase()}
+          </div>
+
+          {status.reason && (
+            <div className="bg-gray-50 p-3 rounded border border-gray-200">
+              <p className="text-sm text-gray-600"><strong>Reason:</strong> {status.reason}</p>
+            </div>
+          )}
+
+          {status.agentReasoning && (
+            <div className="bg-blue-50 p-3 rounded border border-blue-200">
+              <p className="text-sm text-gray-600"><strong>Agent Reasoning:</strong> {status.agentReasoning}</p>
+            </div>
+          )}
+
+          {status.correlationId && (
+            <div className="text-xs text-gray-500">
+              <strong>Correlation ID:</strong> {status.correlationId}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
