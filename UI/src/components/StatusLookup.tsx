@@ -1,32 +1,64 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { InvoiceStatus } from '../types';
+
+const POLL_INTERVAL_MS = 3000;
+const TERMINAL_STATUSES = ['paid', 'payment_failed', 'rejected', 'duplicate'];
 
 export function StatusLookup() {
   const [trackingId, setTrackingId] = useState('');
   const [status, setStatus] = useState<InvoiceStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [polling, setPolling] = useState(false);
+  const pollIntervalRef = useRef<number | null>(null);
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!trackingId.trim()) return;
+  const stopPolling = () => {
+    if (pollIntervalRef.current !== null) {
+      window.clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    setPolling(false);
+  };
 
-    setLoading(true);
-    setError(null);
-    setStatus(null);
+  useEffect(() => stopPolling, []);
 
+  const fetchStatus = async (id: string): Promise<string | null> => {
     try {
-      const response = await fetch(`/api/invoices/${trackingId}`);
+      const response = await fetch(`/api/invoices/${id}`);
       if (!response.ok) {
         throw new Error(`Invoice not found`);
       }
 
       const data = await response.json();
       setStatus(data);
+      setError(null);
+      return data.status as string;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Lookup failed');
-    } finally {
-      setLoading(false);
+      return null;
+    }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trackingId.trim()) return;
+
+    stopPolling();
+    setLoading(true);
+    setStatus(null);
+    setError(null);
+
+    const currentStatus = await fetchStatus(trackingId);
+    setLoading(false);
+
+    if (currentStatus && !TERMINAL_STATUSES.includes(currentStatus)) {
+      setPolling(true);
+      pollIntervalRef.current = window.setInterval(async () => {
+        const polledStatus = await fetchStatus(trackingId);
+        if (polledStatus && TERMINAL_STATUSES.includes(polledStatus)) {
+          stopPolling();
+        }
+      }, POLL_INTERVAL_MS);
     }
   };
 
@@ -70,8 +102,11 @@ export function StatusLookup() {
 
       {status && (
         <div className="space-y-3">
-          <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(status.status)}`}>
-            {status.status.toUpperCase()}
+          <div className="flex items-center gap-2">
+            <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(status.status)}`}>
+              {status.status.toUpperCase()}
+            </div>
+            {polling && <span className="text-xs text-gray-500">Watching for updates...</span>}
           </div>
 
           {status.reason && (
@@ -83,6 +118,12 @@ export function StatusLookup() {
           {status.agentReasoning && (
             <div className="bg-blue-50 p-3 rounded border border-blue-200">
               <p className="text-sm text-gray-600"><strong>Agent Reasoning:</strong> {status.agentReasoning}</p>
+            </div>
+          )}
+
+          {status.reviewedBy && (
+            <div className="text-xs text-gray-500">
+              <strong>Reviewed by:</strong> {status.reviewedBy} {status.reviewedAt ? `at ${status.reviewedAt}` : ''}
             </div>
           )}
 
