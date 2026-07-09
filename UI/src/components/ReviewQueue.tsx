@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ReviewItem, ReviewDecision } from '../types';
 
+const QUEUE_POLL_INTERVAL_MS = 5000;
+const REVIEWER_NAME = 'admin';
+
 export function ReviewQueue() {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -8,11 +11,15 @@ export function ReviewQueue() {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchQueue();
+    fetchQueue(true);
+    const intervalId = window.setInterval(() => fetchQueue(false), QUEUE_POLL_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
   }, []);
 
-  const fetchQueue = async () => {
-    setLoading(true);
+  const fetchQueue = async (showLoading: boolean) => {
+    if (showLoading) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -27,15 +34,17 @@ export function ReviewQueue() {
       setError(err instanceof Error ? err.message : 'Failed to load queue');
       setItems([]);
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   };
 
-  const handleDecision = async (id: string, decision: 'approve' | 'reject' | 'request_info') => {
+  const handleDecision = async (id: string, action: 'approve' | 'reject' | 'request_info') => {
     setProcessingId(id);
 
     try {
-      const payload: ReviewDecision = { decision };
+      const payload: ReviewDecision = { action, reviewer: REVIEWER_NAME };
       const response = await fetch(`/api/review/${id}/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -64,7 +73,7 @@ export function ReviewQueue() {
       <div className="bg-red-50 border border-red-200 rounded p-4">
         <p className="text-red-800">{error}</p>
         <button
-          onClick={fetchQueue}
+          onClick={() => fetchQueue(true)}
           className="mt-2 bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700"
         >
           Retry
@@ -86,7 +95,7 @@ export function ReviewQueue() {
       <div className="flex justify-between items-center">
         <h2 className="text-lg font-semibold text-gray-900">Review Queue ({items.length})</h2>
         <button
-          onClick={fetchQueue}
+          onClick={() => fetchQueue(true)}
           className="bg-gray-600 text-white px-3 py-1 rounded text-sm hover:bg-gray-700"
         >
           Refresh

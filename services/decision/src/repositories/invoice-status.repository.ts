@@ -14,3 +14,19 @@ export async function saveInvoiceStatus(trackingId: string, record: InvoiceStatu
     throw new Error(`Dapr state save failed: ${response.status} ${await response.text()}`);
   }
 }
+
+export async function readInvoiceStatus(trackingId: string): Promise<InvoiceStatusRecord | null> {
+  const response = await fetch(
+    `http://localhost:${DAPR_HTTP_PORT}/v1.0/state/${STATE_STORE_NAME}/${encodeURIComponent(trackingId)}`,
+  );
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(`Dapr state read failed: ${response.status} ${await response.text()}`);
+  }
+
+  return (await response.json()) as InvoiceStatusRecord;
+}

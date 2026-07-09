@@ -29,4 +29,6 @@ export interface InvoiceStatusRecord {
   agentRecommendation?: string;
   agentConfidence?: number;
   agentReasoning?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
 }

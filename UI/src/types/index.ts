@@ -18,6 +18,8 @@ export interface InvoiceStatus {
   reason?: string;
   agentReasoning?: string;
   correlationId?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
 }
 
 export interface ReviewItem {
@@ -32,5 +34,6 @@ export interface ReviewItem {
 }
 
 export interface ReviewDecision {
-  decision: 'approve' | 'reject' | 'request_info';
+  action: 'approve' | 'reject' | 'request_info';
+  reviewer: string;
 }

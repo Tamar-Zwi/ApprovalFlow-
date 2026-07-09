@@ -6,6 +6,7 @@ import { getFxRates } from "../repositories/sample-fixtures.repository.js";
 import { getLlmProvider } from "../repositories/llm/llm-provider.factory.js";
 import { saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
 import { publishEvent } from "../repositories/pubsub.repository.js";
+import { addToQueue } from "./review-queue.usecase.js";
 import {
   DECISION_APPROVED_TOPIC,
   DECISION_ESCALATED_TOPIC,
@@ -122,6 +123,10 @@ export async function handleInvoiceSubmitted(
   };
 
   await saveInvoiceStatus(event.trackingId, record);
+
+  if (routeResult.outcome === "pending_review") {
+    await addToQueue(event.trackingId);
+  }
 
   const eventPayload: DecisionEventPayload = {
     trackingId: event.trackingId,
