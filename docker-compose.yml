@@ -73,7 +73,7 @@ services:
       DECISION_DAPR_HTTP_PORT: "3500"
       AUTONOMY_CEILING: "250"
       AUTONOMY_CONFIDENCE: "0.80"
-      LLM_PROVIDER: "groq"
+      LLM_PROVIDER: "stub"
       LLM_MODEL: "llama-3.1-8b-instant"
     depends_on:
       - redis
@@ -98,6 +98,37 @@ services:
       - decision
       - placement
     network_mode: "service:decision"
+
+  payment:
+    build:
+      context: .
+      dockerfile: services/payment/Dockerfile
+    environment:
+      PAYMENT_PORT: "3003"
+      PAYMENT_DAPR_HTTP_PORT: "3500"
+    depends_on:
+      - redis
+
+  payment-dapr:
+    image: daprio/daprd:1.14.4
+    command:
+      - "./daprd"
+      - "-app-id"
+      - "payment"
+      - "-app-port"
+      - "3003"
+      - "-dapr-http-port"
+      - "3500"
+      - "-placement-host-address"
+      - "placement:50006"
+      - "-resources-path"
+      - "/components"
+    volumes:
+      - "./dapr/components:/components"
+    depends_on:
+      - payment
+      - placement
+    network_mode: "service:payment"
 
   placement:
     image: daprio/dapr:1.14.4
