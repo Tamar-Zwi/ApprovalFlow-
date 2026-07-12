@@ -44,11 +44,11 @@ export async function submitReviewDecision(
   const reviewedAt = new Date().toISOString();
 
   const outcomes = {
-    approve: { status: "auto_approved" as const, reason: `Approved by ${reviewer} via human review.` },
+    approve: { status: "approved" as const, reason: `Approved by ${reviewer} via human review.` },
     reject: { status: "rejected" as const, reason: `Rejected by ${reviewer} via human review.` },
-    request_info: { status: "needs_info" as const, reason: `Additional information requested by ${reviewer}.` },
+    request_info: { status: "info_requested" as const, reason: `Additional information requested by ${reviewer}.` },
   };
-
+ 
   const record: InvoiceStatusRecord = {
     ...invoice,
     status: outcomes[action].status,
@@ -56,9 +56,11 @@ export async function submitReviewDecision(
     reviewedBy: reviewer,
     reviewedAt,
   };
-
+ 
   await saveInvoiceStatus(trackingId, record);
-  await removeFromQueue(trackingId);
+  if (action !== "request_info") {
+    await removeFromQueue(trackingId);
+  }
 
   if (action === "approve") {
     await publishApprovedSafely({ trackingId, correlationId: invoice.correlationId });

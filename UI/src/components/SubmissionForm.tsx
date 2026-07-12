@@ -1,13 +1,76 @@
 import { useState } from 'react';
+import sampleInvoices from '../../../sample-invoices.json';
+import { getBackendErrorMessage } from '../utils/error';
 import { InvoiceSubmission, SubmissionResponse } from '../types';
+
+const DEPARTMENT_OPTIONS = Object.keys(sampleInvoices.budgets) as string[];
 
 interface SubmissionFormProps {
   onSuccess: (response: SubmissionResponse) => void;
 }
 
+type ValidationResult = {
+  errors: string[];
+  warnings: string[];
+};
+
+function validateInvoice(form: InvoiceSubmission): ValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const total = Number(form.total);
+  const category = form.category.trim().toLowerCase();
+  const receiptPresent = Boolean(form.receiptPresent);
+  const attendees = form.attendees;
+  const businessJustification = form.businessJustification?.trim();
+  const clientName = form.clientName?.trim();
+
+  if (Number.isNaN(total) || total <= 0) {
+    errors.push('Total amount must be a positive number.');
+  }
+
+  if (total > 25 && !receiptPresent) {
+    errors.push('Receipt is required for invoices over $25.');
+  }
+
+  if (category === 'meals') {
+    if (attendees === undefined || attendees === null || attendees <= 0) {
+      errors.push('Attendee count is required for meal expenses.');
+    }
+  }
+
+  if (category === 'entertainment' && total > 500) {
+    if (!businessJustification) {
+      errors.push('Business justification is required for entertainment invoices over $500.');
+    }
+    if (!clientName) {
+      errors.push('Client name is required for entertainment invoices over $500.');
+    }
+  }
+
+  if (category === 'hardware' && total > 1000) {
+    warnings.push('Hardware over $1000 always requires manager approval.');
+  }
+
+  if (category === 'travel' && total > 1500) {
+    warnings.push('Travel over $1500 always requires manager approval.');
+  }
+
+  if (total > 250) {
+    warnings.push('Amount exceeds autonomy ceiling – will require human review.');
+  }
+
+  if (!form.department) {
+    errors.push('Department must be selected.');
+  }
+
+  return { errors, warnings };
+}
+
 export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
   const [form, setForm] = useState<InvoiceSubmission>({
     vendor: '',
     invoiceNumber: '',
@@ -20,16 +83,39 @@ export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    setForm(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
-    }));
+    const nextValue =
+      type === 'checkbox'
+        ? (e.target as HTMLInputElement).checked
+        : type === 'number'
+        ? value === ''
+          ? undefined
+          : Number(value)
+        : value;
+
+    const nextForm = {
+      ...form,
+      [name]: nextValue,
+    } as InvoiceSubmission;
+
+    setForm(nextForm);
+    const validation = validateInvoice(nextForm);
+    setValidationErrors(validation.errors);
+    setValidationWarnings(validation.warnings);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+
+    const validation = validateInvoice(form);
+    setValidationErrors(validation.errors);
+    setValidationWarnings(validation.warnings);
+
+    if (validation.errors.length > 0) {
+      setLoading(false);
+      return;
+    }
 
     try {
       const payload = {
@@ -44,7 +130,7 @@ export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new Error(await getBackendErrorMessage(response, 'Invoice submission failed'));
       }
 
       const data = await response.json();
@@ -60,6 +146,8 @@ export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
         department: '',
         receiptPresent: false,
       });
+      setValidationErrors([]);
+      setValidationWarnings([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submission failed');
     } finally {
@@ -120,25 +208,38 @@ export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700">Category</label>
-          <input
-            type="text"
+          <select
             name="category"
             value={form.category}
             onChange={handleChange}
             required
             className="mt-1 block w-full border border-gray-300 rounded px-3 py-2"
-          />
+          >
+            <option value="">Select a category</option>
+            <option value="meals">Meals</option>
+            <option value="entertainment">Entertainment</option>
+            <option value="hardware">Hardware</option>
+            <option value="travel">Travel</option>
+            <option value="saas">SaaS</option>
+            <option value="other">Other</option>
+          </select>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700">Department</label>
-          <input
-            type="text"
+          <select
             name="department"
             value={form.department}
             onChange={handleChange}
             required
             className="mt-1 block w-full border border-gray-300 rounded px-3 py-2"
-          />
+          >
+            <option value="">Select a department</option>
+            {DEPARTMENT_OPTIONS.map((department) => (
+              <option key={department} value={department}>
+                {department}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -152,6 +253,67 @@ export function SubmissionForm({ onSuccess }: SubmissionFormProps) {
         />
         <label className="ml-2 text-sm font-medium text-gray-700">Receipt Present</label>
       </div>
+
+      {form.category === 'meals' && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700">Attendee Count</label>
+          <input
+            type="number"
+            name="attendees"
+            value={form.attendees ?? ''}
+            onChange={handleChange}
+            min="1"
+            className="mt-1 block w-full border border-gray-300 rounded px-3 py-2"
+          />
+        </div>
+      )}
+
+      {form.category === 'entertainment' && (
+        <>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Business Justification</label>
+            <input
+              type="text"
+              name="businessJustification"
+              value={form.businessJustification ?? ''}
+              onChange={handleChange}
+              className="mt-1 block w-full border border-gray-300 rounded px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Client Name</label>
+            <input
+              type="text"
+              name="clientName"
+              value={form.clientName ?? ''}
+              onChange={handleChange}
+              className="mt-1 block w-full border border-gray-300 rounded px-3 py-2"
+            />
+          </div>
+        </>
+      )}
+
+      {validationErrors.length > 0 && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <p className="font-semibold text-red-800">Please fix the following before submitting:</p>
+          <ul className="mt-2 list-disc list-inside text-red-700 text-sm">
+            {validationErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {validationWarnings.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="font-semibold text-amber-900">Warnings:</p>
+          <ul className="mt-2 list-disc list-inside text-amber-800 text-sm">
+            {validationWarnings.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {error && <div className="text-red-600 text-sm">{error}</div>}
 

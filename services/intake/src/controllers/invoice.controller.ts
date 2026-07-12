@@ -1,12 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { submitInvoice, InvalidInvoiceError } from "../usecases/submit-invoice.usecase.js";
 import { getInvoiceStatus } from "../usecases/get-invoice-status.usecase.js";
+import { getDashboardInvoices } from "../usecases/get-dashboard-invoices.usecase.js";
 
 export function registerInvoiceController(app: FastifyInstance): void {
   app.post("/invoices", async (request, reply) => {
     try {
-      const { trackingId } = await submitInvoice(request.body as Record<string, unknown>);
-      return reply.status(202).send({ trackingId });
+      const { trackingId, status } = await submitInvoice(request.body as Record<string, unknown>);
+        return reply.status(202).send({ trackingId, status });
     } catch (err) {
       if (err instanceof InvalidInvoiceError) {
         return reply.status(400).send({ error: err.message });
@@ -24,5 +25,9 @@ export function registerInvoiceController(app: FastifyInstance): void {
     }
 
     return record;
+  });
+
+  app.get("/dashboard", async () => {
+    return getDashboardInvoices();
   });
 }

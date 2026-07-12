@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getBackendErrorMessage } from '../utils/error';
 import { InvoiceStatus } from '../types';
 
 const POLL_INTERVAL_MS = 3000;
@@ -26,7 +27,7 @@ export function StatusLookup() {
     try {
       const response = await fetch(`/api/invoices/${id}`);
       if (!response.ok) {
-        throw new Error(`Invoice not found`);
+        throw new Error(await getBackendErrorMessage(response, 'Invoice lookup failed'));
       }
 
       const data = await response.json();
@@ -64,10 +65,15 @@ export function StatusLookup() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'approved':
       case 'auto_approved':
       case 'paid':
         return 'bg-green-100 text-green-800';
+      case 'checking':
+      case 'paying':
+        return 'bg-blue-100 text-blue-800';
       case 'pending_review':
+      case 'info_requested':
         return 'bg-yellow-100 text-yellow-800';
       case 'payment_failed':
       case 'rejected':

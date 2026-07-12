@@ -3,10 +3,14 @@ import { readBudget, writeBudgetWithEtag, BudgetConflictError } from "../reposit
 const MAX_ATTEMPTS = 5;
 
 export class InsufficientBudgetError extends Error {}
+export class BudgetNotFoundError extends Error {}
 
 async function adjustBudget(department: string, delta: number, requireSufficient: boolean): Promise<void> {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const current = await readBudget(department);
+    if (!current) {
+      throw new BudgetNotFoundError("Unknown department");
+    }
     const newAmount = current.amount + delta;
 
     if (requireSufficient && newAmount < 0) {

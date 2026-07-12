@@ -14,6 +14,6 @@
     "outDir": "dist",
     "noEmit": true
   },
-  "include": ["services/**/*.ts"],
+  "include": ["services/**/*.ts", "scripts/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

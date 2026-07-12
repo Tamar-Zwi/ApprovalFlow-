@@ -31,14 +31,14 @@ describe("submitReviewDecision", () => {
     vi.resetAllMocks();
   });
 
-  it("approve: saves auto_approved, removes from queue, publishes decision.approved", async () => {
+  it("approve: saves approved, removes from queue, publishes decision.approved", async () => {
     vi.mocked(statusRepo.readInvoiceStatus).mockResolvedValue(pendingInvoice);
 
     const result = await submitReviewDecision("t1", "approve", "jane");
 
-    expect(result.status).toBe("auto_approved");
+    expect(result.status).toBe("approved");
     expect(result.reviewedBy).toBe("jane");
-    expect(statusRepo.saveInvoiceStatus).toHaveBeenCalledWith("t1", expect.objectContaining({ status: "auto_approved" }));
+    expect(statusRepo.saveInvoiceStatus).toHaveBeenCalledWith("t1", expect.objectContaining({ status: "approved" }));
     expect(queueUsecase.removeFromQueue).toHaveBeenCalledWith("t1");
     expect(pubsubRepo.publishEvent).toHaveBeenCalledWith("decision.approved", { trackingId: "t1", correlationId: "c1" });
   });
@@ -53,13 +53,13 @@ describe("submitReviewDecision", () => {
     expect(pubsubRepo.publishEvent).not.toHaveBeenCalled();
   });
 
-  it("request_info: saves needs_info, removes from queue, does not publish", async () => {
+  it("request_info: saves info_requested, keeps item in queue, does not publish", async () => {
     vi.mocked(statusRepo.readInvoiceStatus).mockResolvedValue(pendingInvoice);
 
     const result = await submitReviewDecision("t1", "request_info", "jane");
 
-    expect(result.status).toBe("needs_info");
-    expect(queueUsecase.removeFromQueue).toHaveBeenCalledWith("t1");
+    expect(result.status).toBe("info_requested");
+    expect(queueUsecase.removeFromQueue).not.toHaveBeenCalled();
     expect(pubsubRepo.publishEvent).not.toHaveBeenCalled();
   });
 

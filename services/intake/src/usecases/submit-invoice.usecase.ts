@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
+import { appendInvoiceToIndex } from "../repositories/invoice-index.repository.js";
 import { findOriginalTrackingId, saveIdempotencyRecord } from "../repositories/idempotency.repository.js";
 import { publishEvent } from "../repositories/pubsub.repository.js";
 import type { InvoiceStatusRecord, OptionalInvoiceDetails } from "./invoice-status.types.js";
@@ -33,7 +34,7 @@ function extractOptionalDetails(input: SubmitInvoiceInput): OptionalInvoiceDetai
   };
 }
 
-export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ trackingId: string }> {
+export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ trackingId: string; status: "received" | "duplicate" }> {
   const missingFields = findMissingFields(input);
   if (missingFields.length > 0) {
     throw new InvalidInvoiceError(missingFields);
@@ -70,7 +71,7 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
     };
 
     await saveInvoiceStatus(trackingId, duplicateRecord);
-    return { trackingId };
+    return { trackingId, status: "duplicate" };
   }
 
   const record: InvoiceStatusRecord = {
@@ -88,6 +89,7 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
   };
 
   await saveInvoiceStatus(trackingId, record);
+  await appendInvoiceToIndex(trackingId);
   await saveIdempotencyRecord(vendor, invoiceNumber, total, trackingId);
 
   const event: InvoiceSubmittedEvent = {
@@ -117,5 +119,5 @@ export async function submitInvoice(input: SubmitInvoiceInput): Promise<{ tracki
     );
   }
 
-  return { trackingId };
+  return { trackingId, status: "received" };
 }

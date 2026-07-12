@@ -2,13 +2,14 @@ export type InvoiceStatus =
   | "received"
   | "checking"
   | "pending_review"
+  | "approved"
   | "auto_approved"
   | "paying"
   | "paid"
   | "payment_failed"
   | "rejected"
   | "duplicate"
-  | "needs_info";
+  | "info_requested";
 
 export interface LineItem {
   description: string;

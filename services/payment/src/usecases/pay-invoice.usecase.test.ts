@@ -95,4 +95,25 @@ describe("payInvoice", () => {
     );
     expect(pubsubRepo.publishEvent).not.toHaveBeenCalled();
   });
+
+  it("unknown department budget: marks invoice as payment_failed with an explicit error", async () => {
+    vi.mocked(idempotencyRepo.claimForProcessing).mockResolvedValue(true);
+    vi.mocked(statusRepo.readInvoiceStatus).mockResolvedValue(baseInvoice);
+    vi.mocked(reserveBudgetUsecase.reserveBudget).mockRejectedValue(
+      new reserveBudgetUsecase.BudgetNotFoundError("Unknown department"),
+    );
+
+    await payInvoice({ trackingId: "t1", correlationId: "c1" });
+
+    expect(executePaymentUsecase.executePayment).not.toHaveBeenCalled();
+    expect(reserveBudgetUsecase.releaseBudget).not.toHaveBeenCalled();
+    expect(statusRepo.saveInvoiceStatus).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ status: "payment_failed", error: "Unknown department" }),
+    );
+    expect(pubsubRepo.publishEvent).toHaveBeenCalledWith("payment.failed", {
+      trackingId: "t1",
+      correlationId: "c1",
+    });
+  });
 });

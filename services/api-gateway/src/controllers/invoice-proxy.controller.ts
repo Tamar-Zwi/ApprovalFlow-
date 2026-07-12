@@ -20,4 +20,8 @@ export function registerInvoiceProxyController(app: FastifyInstance): void {
     const wildcard = (request.params as Record<string, string>)["*"];
     await proxyToIntake(`/invoices/${wildcard}`, request, reply);
   });
+
+  app.all("/api/dashboard", async (request, reply) => {
+    await proxyToIntake("/dashboard", request, reply);
+  });
 }

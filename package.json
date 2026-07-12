@@ -2,6 +2,7 @@
   "name": "approvalflow",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "description": "ApprovalFlow - AI-assisted invoice/expense approval microservices",
   "workspaces": [
     "services/*",
@@ -11,7 +12,8 @@
     "dev": "npm run dev -w intake",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify": "tsx scripts/verify.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

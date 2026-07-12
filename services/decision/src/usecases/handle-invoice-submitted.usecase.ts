@@ -82,7 +82,21 @@ export async function handleInvoiceSubmitted(
   event: InvoiceSubmittedEventData,
 ): Promise<HandleInvoiceSubmittedResult> {
   const checkResult = checkInvoice(event);
-
+ 
+  await saveInvoiceStatus(event.trackingId, {
+    trackingId: event.trackingId,
+    correlationId: event.correlationId,
+    status: "checking",
+    vendor: event.vendor,
+    invoiceNumber: event.invoiceNumber,
+    total: event.total,
+    currency: event.currency,
+    category: event.category,
+    department: event.department,
+    receivedAt: event.receivedAt,
+    reason: "Invoice is being evaluated against approval policy.",
+  });
+ 
   const llmProvider = getLlmProvider();
   const { recommendation: agentRecommendation, agentFailed } = await getAgentRecommendationSafely(
     llmProvider,

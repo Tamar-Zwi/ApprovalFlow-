@@ -6,6 +6,9 @@ export interface InvoiceSubmission {
   category: string;
   department: string;
   receiptPresent: boolean;
+  attendees?: number;
+  businessJustification?: string;
+  clientName?: string;
 }
 
 export interface SubmissionResponse {

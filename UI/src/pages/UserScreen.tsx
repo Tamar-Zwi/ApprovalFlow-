@@ -21,12 +21,20 @@ export function UserScreen() {
             <h1 className="text-3xl font-bold text-gray-900">ApprovalFlow</h1>
             <p className="text-gray-600 mt-1">Invoice Submission & Tracking</p>
           </div>
-          <button
-            onClick={() => navigate('/admin')}
-            className="bg-indigo-600 text-white px-4 py-2 rounded font-medium hover:bg-indigo-700"
-          >
-            Admin
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="bg-slate-700 text-white px-4 py-2 rounded font-medium hover:bg-slate-800"
+            >
+              Dashboard
+            </button>
+            <button
+              onClick={() => navigate('/admin')}
+              className="bg-indigo-600 text-white px-4 py-2 rounded font-medium hover:bg-indigo-700"
+            >
+              Admin
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

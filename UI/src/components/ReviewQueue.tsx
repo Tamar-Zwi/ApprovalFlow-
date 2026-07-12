@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getBackendErrorMessage } from '../utils/error';
 import { ReviewItem, ReviewDecision } from '../types';
 
 const QUEUE_POLL_INTERVAL_MS = 5000;
@@ -25,7 +26,7 @@ export function ReviewQueue() {
     try {
       const response = await fetch('/api/review/queue');
       if (!response.ok) {
-        throw new Error('Failed to fetch review queue');
+        throw new Error(await getBackendErrorMessage(response, 'Failed to fetch review queue'));
       }
 
       const data = await response.json();
@@ -42,7 +43,7 @@ export function ReviewQueue() {
 
   const handleDecision = async (id: string, action: 'approve' | 'reject' | 'request_info') => {
     setProcessingId(id);
-
+ 
     try {
       const payload: ReviewDecision = { action, reviewer: REVIEWER_NAME };
       const response = await fetch(`/api/review/${id}/decision`, {
@@ -50,13 +51,16 @@ export function ReviewQueue() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
+ 
       if (!response.ok) {
-        throw new Error(`Decision failed: ${response.status}`);
+        throw new Error(await getBackendErrorMessage(response, 'Decision failed'));
       }
-
-      // Remove item from list
-      setItems(prev => prev.filter(item => item.id !== id));
+ 
+      if (action !== 'request_info') {
+        setItems(prev => prev.filter(item => item.id !== id));
+      } else {
+        await fetchQueue(true);
+      }
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Decision failed');
     } finally {

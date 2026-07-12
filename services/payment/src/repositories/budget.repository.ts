@@ -14,7 +14,7 @@ export interface BudgetReadResult {
 
 export class BudgetConflictError extends Error {}
 
-export async function readBudget(department: string): Promise<BudgetReadResult> {
+export async function readBudget(department: string): Promise<BudgetReadResult | null> {
   const response = await fetch(
     `http://localhost:${DAPR_HTTP_PORT}/v1.0/state/${STATE_STORE_NAME}/${encodeURIComponent(budgetKey(department))}`,
   );
@@ -22,7 +22,7 @@ export async function readBudget(department: string): Promise<BudgetReadResult> 
   if (response.status === 204) {
     const seedAmount = getSeedBudget(department);
     if (seedAmount === undefined) {
-      throw new Error(`No seed budget configured for department "${department}" in sample-invoices.json.`);
+      return null;
     }
     // etag "" signals "this key must not already exist" on the first write below.
     return { amount: seedAmount, etag: "" };

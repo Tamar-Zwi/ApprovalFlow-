@@ -1,7 +1,7 @@
 import { claimForProcessing } from "../repositories/payment-idempotency.repository.js";
 import { readInvoiceStatus, saveInvoiceStatus } from "../repositories/invoice-status.repository.js";
 import { publishEvent } from "../repositories/pubsub.repository.js";
-import { reserveBudget, releaseBudget, InsufficientBudgetError } from "./reserve-budget.usecase.js";
+import { reserveBudget, releaseBudget, InsufficientBudgetError, BudgetNotFoundError } from "./reserve-budget.usecase.js";
 import { executePayment } from "./execute-payment.usecase.js";
 import { PAYMENT_COMPLETED_TOPIC, PAYMENT_FAILED_TOPIC, type PaymentEventPayload } from "./payment-events.js";
 import type { DecisionApprovedEventData } from "./decision-approved.event.js";
@@ -41,6 +41,8 @@ export async function payInvoice(event: DecisionApprovedEventData): Promise<void
     throw new Error(`Invoice ${event.trackingId} not found in state store - cannot process payment.`);
   }
 
+  const payload: PaymentEventPayload = { trackingId: event.trackingId, correlationId: event.correlationId };
+
   try {
     await reserveBudget(invoice.department, invoice.total);
   } catch (err) {
@@ -52,10 +54,24 @@ export async function payInvoice(event: DecisionApprovedEventData): Promise<void
       });
       return;
     }
+    if (err instanceof BudgetNotFoundError) {
+      await saveInvoiceStatus(event.trackingId, {
+        ...invoice,
+        status: "payment_failed",
+        reason: "Unknown department",
+        error: "Unknown department",
+      });
+      await publishSafely(PAYMENT_FAILED_TOPIC, payload);
+      return;
+    }
     throw err;
   }
-
-  const payload: PaymentEventPayload = { trackingId: event.trackingId, correlationId: event.correlationId };
+ 
+  await saveInvoiceStatus(event.trackingId, {
+    ...invoice,
+    status: "paying",
+    reason: "Payment is in progress.",
+  });
   const paymentResult = executePayment(invoice.invoiceNumber);
 
   if (paymentResult.success) {
